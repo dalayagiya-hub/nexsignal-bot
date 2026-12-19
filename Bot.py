@@ -23,7 +23,6 @@ while True:
  except Exception:time.sleep(5);continue
  for u in ups:
   offset=u["update_id"]+1;msg=u.get("message") or {};t=msg.get("text","");chat=msg.get("chat",{}).get("id")
-  if not chat:continue
   if t.startswith("/start"):
    tg("sendMessage",{"chat_id":chat,"text":"📈 NexSignal\n\nChoose coin:","reply_markup":{"inline_keyboard":[[{"text":"BTC","callback_data":"BTC"},{"text":"ETH","callback_data":"ETH"}],[{"text":"SOL","callback_data":"SOL"},{"text":"XRP","callback_data":"XRP"}]]}})
   elif t.startswith("/signal"):
