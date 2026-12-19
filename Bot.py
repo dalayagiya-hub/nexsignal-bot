@@ -393,7 +393,7 @@ def profile_text(user_id):
 
 def main():
     try:
-        tg("setMyCommands", {"commands": [
+        tg("setMyDescription",{"description":"NexSignal VIP - Daily crypto trading signals for BTC, ETH, SOL, XRP and DOGE. LONG and SHORT signals with entry price, take profit, stop loss and leverage. Join VIP for 5 signals daily."}); tg("setMyShortDescription",{"short_description":"Daily BTC ETH SOL XRP DOGE crypto signals - entry, TP, SL, leverage"}); tg("setMyCommands", {"commands": [
             {"command": "start", "description": "Start"},
             {"command": "vip", "description": "💎 Join VIP"},
             {"command": "proof", "description": "✅ Proof"},
