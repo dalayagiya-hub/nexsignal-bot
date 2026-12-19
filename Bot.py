@@ -5,6 +5,11 @@ COINS = ["BTC", "ETH", "SOL", "XRP", "DOGE"]
 CHANNEL = "@NEXISIGNAL"
 LEVERAGE = 10
 STATE_FILE = "signals.json"
+VIP_FILE = "vip_state.json"
+ADMIN_ID = 8274119708
+VIP_PRICE = 10
+BYBIT_UID = "557016704"
+USDT_TRC20 = "TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze"
 
 def tg(method, data):
     req = urllib.request.Request(
@@ -125,10 +130,125 @@ def load_state():
     except Exception:
         return []
 
+def load_vip():
+    try:
+        with open(VIP_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return {"chat_id": None, "members": []}
+
+VIP = load_vip()
+
+def save_vip():
+    try:
+        with open(VIP_FILE, "w") as f:
+            json.dump(VIP, f)
+    except Exception:
+        pass
+
+def send_channels(text):
+    chats = [CHANNEL]
+    if VIP.get("chat_id"):
+        chats.append(VIP["chat_id"])
+    for chat_id in chats:
+        try:
+            tg("sendMessage", {"chat_id": chat_id, "text": text})
+        except Exception:
+            pass
+
+def vip_text():
+    return (
+        "💎 NexSignal VIP 💎\n"
+        "━━━━━━━━━━━━\n"
+        "🔥 5 signals daily\n"
+        "✅ Entry • TP • SL • Leverage\n"
+        f"💰 Price: ${VIP_PRICE}/month\n"
+        "━━━━━━━━━━━━\n"
+        f"Pay Bybit UID: {BYBIT_UID}\n"
+        f"Or USDT TRC20:\n{USDT_TRC20}\n"
+        "━━━━━━━━━━━━\n"
+        "📸 Payment screenshot eka methanata ewanna."
+    )
+
+def approve_vip(user_id):
+    if not VIP.get("chat_id"):
+        return False
+    invite = tg("createChatInviteLink", {
+        "chat_id": VIP["chat_id"],
+        "member_limit": 1,
+        "expire_date": int(time.time()) + 7 * 24 * 3600,
+        "name": f"VIP {user_id}",
+    })
+    link = invite["result"]["invite_link"]
+    now = int(time.time())
+    member = None
+    for m in VIP.setdefault("members", []):
+        if m["user_id"] == user_id:
+            member = m
+            break
+    if member is None:
+        member = {"user_id": user_id, "expiry": now, "warned": False}
+        VIP["members"].append(member)
+    member["expiry"] = max(now, member.get("expiry", now)) + 30 * 24 * 3600
+    member["warned"] = False
+    save_vip()
+    tg("sendMessage", {
+        "chat_id": user_id,
+        "text": f"✅ Payment approved!\n\n💎 VIP join link:\n{link}\n\n⏰ Valid: 30 days",
+    })
+    return True
+
+def check_vip_expiry():
+    if not VIP.get("chat_id"):
+        return
+    now = int(time.time())
+    changed = False
+    for m in list(VIP.get("members", [])):
+        expiry = m.get("expiry", 0)
+        if expiry <= now:
+            try:
+                tg("banChatMember", {"chat_id": VIP["chat_id"], "user_id": m["user_id"]})
+                tg("unbanChatMember", {
+                    "chat_id": VIP["chat_id"],
+                    "user_id": m["user_id"],
+                    "only_if_banned": True,
+                })
+            except Exception:
+                pass
+            try:
+                tg("sendMessage", {
+                    "chat_id": m["user_id"],
+                    "text": "⏰ VIP iwara una bn. Renew karanna /vip gahanna.",
+                })
+            except Exception:
+                pass
+            VIP["members"].remove(m)
+            changed = True
+        elif expiry - now <= 3 * 24 * 3600 and not m.get("warned"):
+            try:
+                tg("sendMessage", {
+                    "chat_id": m["user_id"],
+                    "text": "⏰ VIP thawa dawas 3i. Renew karanna /vip gahanna.",
+                })
+            except Exception:
+                pass
+            m["warned"] = True
+            changed = True
+    if changed:
+        save_vip()
+
 def post_daily(active):
     signals = [signal_data(sym) for sym in COINS]
     text = "📊 Daily Signals\n\n" + "\n\n".join(format_signal(s) for s in signals)
-    tg("sendMessage", {"chat_id": CHANNEL, "text": text})
+    if VIP.get("chat_id"):
+        tg("sendMessage", {"chat_id": VIP["chat_id"], "text": text})
+        free_text = (
+            "📊 Daily Signal\n\n" + format_signal(signals[0]) +
+            "\n\n💎 VIP: 5 signals daily - $10/month\nJoin: @NexISignalBot"
+        )
+        tg("sendMessage", {"chat_id": CHANNEL, "text": free_text})
+    else:
+        tg("sendMessage", {"chat_id": CHANNEL, "text": text})
     active[:] = signals
     save_state(active)
     return signals
@@ -146,10 +266,7 @@ def check_profit(active):
         # Stop loss is a 2% price move against the signal.
         if move <= -2:
             try:
-                tg("sendMessage", {
-                    "chat_id": CHANNEL,
-                    "text": format_profit(s, current, "sl"),
-                })
+                send_channels(format_profit(s, current, "sl"))
             except Exception:
                 pass
             s["done"] = True
@@ -158,10 +275,7 @@ def check_profit(active):
         # Take profit is a 4% price move in favour of the signal.
         if move >= 4:
             try:
-                tg("sendMessage", {
-                    "chat_id": CHANNEL,
-                    "text": format_profit(s, current, "tp"),
-                })
+                send_channels(format_profit(s, current, "tp"))
             except Exception:
                 pass
             s["done"] = True
@@ -171,10 +285,7 @@ def check_profit(active):
         milestone = int(move)
         if milestone >= 1 and milestone not in s.get("notified", []):
             try:
-                tg("sendMessage", {
-                    "chat_id": CHANNEL,
-                    "text": format_profit(s, current, "profit"),
-                })
+                send_channels(format_profit(s, current, "profit"))
             except Exception:
                 pass
             s.setdefault("notified", []).extend(
@@ -205,6 +316,7 @@ def main():
     active = load_state()
     last_post_date = ""
     last_check = 0
+    last_vip_check = 0
     offset = 0
     while True:
         now = datetime.datetime.now(
@@ -222,6 +334,12 @@ def main():
                 check_profit(active)
             except Exception:
                 pass
+        if time.time() - last_vip_check >= 3600:
+            last_vip_check = time.time()
+            try:
+                check_vip_expiry()
+            except Exception:
+                pass
         try:
             updates = tg("getUpdates", {"offset": offset, "timeout": 25}).get("result", [])
         except Exception:
@@ -232,7 +350,33 @@ def main():
             msg = u.get("message") or {}
             text = msg.get("text", "")
             chat = msg.get("chat", {}).get("id")
+            sender = msg.get("from", {}).get("id")
             try:
+                cp = u.get("channel_post") or {}
+                cp_chat = cp.get("chat", {})
+                if "VIP" in (cp_chat.get("title") or "") and cp_chat.get("id"):
+                    if VIP.get("chat_id") != cp_chat["id"]:
+                        VIP["chat_id"] = cp_chat["id"]
+                        save_vip()
+                        tg("sendMessage", {
+                            "chat_id": ADMIN_ID,
+                            "text": "✅ VIP channel set una bn.",
+                        })
+                if msg.get("photo") and sender:
+                    username = msg.get("from", {}).get("username") or ""
+                    tg("sendPhoto", {
+                        "chat_id": ADMIN_ID,
+                        "photo": msg["photo"][-1]["file_id"],
+                        "caption": f"💎 VIP payment\nUser: @{username}\nID: {sender}",
+                        "reply_markup": {"inline_keyboard": [[
+                            {"text": "✅ Approve", "callback_data": f"approve:{sender}"},
+                            {"text": "❌ Reject", "callback_data": f"reject:{sender}"},
+                        ]]},
+                    })
+                    tg("sendMessage", {
+                        "chat_id": chat,
+                        "text": "✅ Screenshot eka labuna. Check karala VIP link eka ewannam.",
+                    })
                 if text.startswith("/start") and chat:
                     tg("sendMessage", {
                         "chat_id": chat,
@@ -242,9 +386,12 @@ def main():
                              {"text": "ETH", "callback_data": "ETH"}],
                             [{"text": "SOL", "callback_data": "SOL"},
                              {"text": "XRP", "callback_data": "XRP"}],
+                            [{"text": "💎 Join VIP $10/month", "callback_data": "vip"}],
                         ]},
                     })
-                elif text.startswith("/post"):
+                elif text.startswith("/vip") and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": vip_text()})
+                elif text.startswith("/post") and sender == ADMIN_ID:
                     post_daily(active)
                 elif text.startswith("/profit") and chat:
                     tg("sendMessage", {"chat_id": chat, "text": profit_text(active)})
@@ -255,10 +402,33 @@ def main():
                     })
                 cb = u.get("callback_query")
                 if cb:
-                    tg("sendMessage", {
-                        "chat_id": cb["message"]["chat"]["id"],
-                        "text": signal(cb["data"]),
-                    })
+                    data = cb.get("data", "")
+                    cb_chat = cb["message"]["chat"]["id"]
+                    if data == "vip":
+                        tg("sendMessage", {"chat_id": cb_chat, "text": vip_text()})
+                    elif data.startswith("approve:") and cb.get("from", {}).get("id") == ADMIN_ID:
+                        user_id = int(data.split(":", 1)[1])
+                        if approve_vip(user_id):
+                            tg("sendMessage", {
+                                "chat_id": ADMIN_ID,
+                                "text": f"✅ VIP link eka yawwa: {user_id}",
+                            })
+                        else:
+                            tg("sendMessage", {
+                                "chat_id": ADMIN_ID,
+                                "text": "Bn, VIP channel eka set na.",
+                            })
+                    elif data.startswith("reject:") and cb.get("from", {}).get("id") == ADMIN_ID:
+                        user_id = int(data.split(":", 1)[1])
+                        tg("sendMessage", {
+                            "chat_id": user_id,
+                            "text": "❌ Payment eka confirm na bn. Support: @JLX1290",
+                        })
+                    elif data in COINS:
+                        tg("sendMessage", {
+                            "chat_id": cb_chat,
+                            "text": signal(data),
+                        })
             except Exception:
                 pass
 
