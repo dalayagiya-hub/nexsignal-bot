@@ -8,6 +8,8 @@ STATE_FILE = "signals.json"
 VIP_FILE = "vip_state.json"
 ADMIN_ID = 8274119708
 VIP_PRICE = 10
+VIP_LIFETIME_PRICE = 100
+VIP_6MONTH_PRICE = 30
 BYBIT_UID = "557016704"
 USDT_TRC20 = "TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze"
 
@@ -160,7 +162,28 @@ def vip_text():
         "━━━━━━━━━━━━\n"
         "🔥 5 signals daily\n"
         "✅ Entry • TP • SL • Leverage\n"
-        f"💰 Price: ${VIP_PRICE}/month\n"
+        "━━━━━━━━━━━━\n"
+        f"📅 Monthly: ${VIP_PRICE}/month\n"
+        f"🔥 6 Months: ${VIP_6MONTH_PRICE}\n"
+        f"♾️ Lifetime: ${VIP_LIFETIME_PRICE} one-time\n"
+        "━━━━━━━━━━━━\n"
+        "👇 Choose your plan:"
+    )
+
+def vip_keyboard():
+    return {"inline_keyboard": [
+        [{"text": f"📅 Monthly ${VIP_PRICE}", "callback_data": "plan:monthly"}],
+        [{"text": f"🔥 6 Months ${VIP_6MONTH_PRICE}", "callback_data": "plan:6month"}],
+        [{"text": f"♾️ Lifetime ${VIP_LIFETIME_PRICE}", "callback_data": "plan:lifetime"}],
+    ]}
+
+def plan_payment_text(plan):
+    prices = {"monthly": VIP_PRICE, "6month": VIP_6MONTH_PRICE, "lifetime": VIP_LIFETIME_PRICE}
+    names = {"monthly": "📅 Monthly", "6month": "🔥 6 Months", "lifetime": "♾️ Lifetime"}
+    price = prices.get(plan, VIP_PRICE)
+    name = names.get(plan, names["monthly"])
+    return (
+        f"{name} - ${price}\n"
         "━━━━━━━━━━━━\n"
         f"Pay Bybit UID: {BYBIT_UID}\n"
         f"Or USDT TRC20:\n{USDT_TRC20}\n"
@@ -168,7 +191,7 @@ def vip_text():
         "📸 Send your payment screenshot here."
     )
 
-def approve_vip(user_id):
+def approve_vip(user_id, plan="monthly"):
     if not VIP.get("chat_id"):
         return False
     invite = tg("createChatInviteLink", {
@@ -187,12 +210,24 @@ def approve_vip(user_id):
     if member is None:
         member = {"user_id": user_id, "expiry": now, "warned": False}
         VIP["members"].append(member)
-    member["expiry"] = max(now, member.get("expiry", now)) + 30 * 24 * 3600
+    if plan == "lifetime":
+        member["expiry"] = now + 100 * 365 * 24 * 3600
+    elif plan == "6month":
+        member["expiry"] = max(now, member.get("expiry", now)) + 180 * 24 * 3600
+    else:
+        member["expiry"] = max(now, member.get("expiry", now)) + 30 * 24 * 3600
     member["warned"] = False
     save_vip()
     tg("sendMessage", {
         "chat_id": user_id,
-        "text": f"✅ Payment approved!\n\n💎 VIP join link:\n{link}\n\n⏰ Valid: 30 days",
+        "text": (
+            f"✅ Payment approved!\n\n💎 VIP join link:\n{link}\n\n"
+            + (
+                "♾️ Valid: Lifetime" if plan == "lifetime"
+                else "⏰ Valid: 6 months" if plan == "6month"
+                else "⏰ Valid: 30 days"
+            )
+        ),
     })
     return True
 
@@ -362,12 +397,13 @@ def main():
                         })
                 if msg.get("photo") and sender:
                     username = msg.get("from", {}).get("username") or ""
+                    plan = VIP.setdefault("pending", {}).get(str(sender), "monthly")
                     tg("sendPhoto", {
                         "chat_id": ADMIN_ID,
                         "photo": msg["photo"][-1]["file_id"],
-                        "caption": f"💎 VIP payment\nUser: @{username}\nID: {sender}",
+                        "caption": f"💎 VIP payment ({plan})\nUser: @{username}\nID: {sender}",
                         "reply_markup": {"inline_keyboard": [[
-                            {"text": "✅ Approve", "callback_data": f"approve:{sender}"},
+                            {"text": "✅ Approve", "callback_data": f"approve:{sender}:{plan}"},
                             {"text": "❌ Reject", "callback_data": f"reject:{sender}"},
                         ]]},
                     })
@@ -388,7 +424,7 @@ def main():
                         ]},
                     })
                 elif text.startswith("/vip") and chat:
-                    tg("sendMessage", {"chat_id": chat, "text": vip_text()})
+                    tg("sendMessage", {"chat_id": chat, "text": vip_text(), "reply_markup": vip_keyboard()})
                 elif text.startswith("/post") and sender == ADMIN_ID:
                     post_daily(active)
                 elif text.startswith("/profit") and chat:
@@ -402,11 +438,18 @@ def main():
                 if cb:
                     data = cb.get("data", "")
                     cb_chat = cb["message"]["chat"]["id"]
-                    if data == "vip":
-                        tg("sendMessage", {"chat_id": cb_chat, "text": vip_text()})
+                    if data.startswith("plan:"):
+                        plan = data.split(":", 1)[1]
+                        VIP.setdefault("pending", {})[str(cb.get("from", {}).get("id"))] = plan
+                        save_vip()
+                        tg("sendMessage", {"chat_id": cb_chat, "text": plan_payment_text(plan)})
+                    elif data == "vip":
+                        tg("sendMessage", {"chat_id": cb_chat, "text": vip_text(), "reply_markup": vip_keyboard()})
                     elif data.startswith("approve:") and cb.get("from", {}).get("id") == ADMIN_ID:
-                        user_id = int(data.split(":", 1)[1])
-                        if approve_vip(user_id):
+                        parts = data.split(":")
+                        user_id = int(parts[1])
+                        plan = parts[2] if len(parts) > 2 else "monthly"
+                        if approve_vip(user_id, plan):
                             tg("sendMessage", {
                                 "chat_id": ADMIN_ID,
                                 "text": f"✅ VIP link eka yawwa: {user_id}",
