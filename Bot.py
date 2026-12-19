@@ -195,7 +195,7 @@ def main():
         now = datetime.datetime.now(
             datetime.timezone(datetime.timedelta(hours=5, minutes=30))
         )
-        if now.hour == 9 and now.minute == 0 and last_post_date != str(now.date()):
+        if now.hour == 18 and now.minute == 0 and last_post_date != str(now.date()):
             last_post_date = str(now.date())
             try:
                 post_daily(active)
