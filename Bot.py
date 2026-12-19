@@ -3,16 +3,30 @@ TOKEN=os.environ["BOT_TOKEN"]
 def tg(m,d):
  r=urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{m}",data=json.dumps(d).encode(),headers={"Content-Type":"application/json"})
  return json.load(urllib.request.urlopen(r,timeout=30))
-def price():
- r=urllib.request.Request("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT",headers={"User-Agent":"Mozilla/5.0"})
- return float(json.load(urllib.request.urlopen(r,timeout=30))["price"])
+def klines(sym):
+ r=urllib.request.Request(f"https://api.binance.com/api/v3/klines?symbol={sym}USDT&interval=1h&limit=50",headers={"User-Agent":"Mozilla/5.0"})
+ return [float(x[4]) for x in json.load(urllib.request.urlopen(r,timeout=30))]
+def rsi(c):
+ g=l=0
+ for i in range(1,15):
+  d=c[-i]-c[-i-1]
+  if d>0:g+=d
+  else:l-=d
+ return 100 if l==0 else 100-100/(1+g/l)
+def signal(sym):
+ c=klines(sym);p=c[-1];ma=sum(c[-20:])/20;r=rsi(c)
+ s="BUY 🟢" if p>ma and r<70 else "SELL 🔴" if p<ma and r>30 else "WAIT 🟡"
+ return f"📈 {sym}USDT\nPrice: ${p:,.2f}\nSignal: {s}\nRSI: {r:.0f}\nNot financial advice."
 offset=0
 while True:
- try: ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
- except Exception: time.sleep(5); continue
+ try:ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
+ except Exception:time.sleep(5);continue
  for u in ups:
-  offset=u["update_id"]+1; msg=u.get("message") or {}; t=msg.get("text","")
+  offset=u["update_id"]+1;msg=u.get("message") or {};t=msg.get("text","");chat=msg.get("chat",{}).get("id")
+  if not chat:continue
   if t.startswith("/start"):
-   tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"📈 NexSignal\n\n/signal - BTC signal\nNot financial advice."})
+   tg("sendMessage",{"chat_id":chat,"text":"📈 NexSignal\n\nChoose coin:","reply_markup":{"inline_keyboard":[[{"text":"BTC","callback_data":"BTC"},{"text":"ETH","callback_data":"ETH"}],[{"text":"SOL","callback_data":"SOL"},{"text":"XRP","callback_data":"XRP"}]]}})
   elif t.startswith("/signal"):
-   p=price(); tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":f"📈 BTCUSDT\nPrice: ${p:,.2f}\nSignal: WAIT\nNot financial advice."})
+   tg("sendMessage",{"chat_id":chat,"text":signal("BTC")})
+  cb=u.get("callback_query")
+  if cb:tg("sendMessage",{"chat_id":cb["message"]["chat"]["id"],"text":signal(cb["data"])})
