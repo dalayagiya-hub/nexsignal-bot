@@ -15,7 +15,7 @@ def rsi(c):
  return 100 if l==0 else 100-100/(1+g/l)
 def signal(sym):
  c=klines(sym);p=c[-1];ma=sum(c[-20:])/20;r=rsi(c)
- s="BUY 🟢" if p>ma and r<70 else "SELL 🔴" if p<ma and r>30 else "WAIT 🟡"
+ s="BUY 🟢" if p>ma else "SELL 🔴"
  d="LONG 🟢" if s.startswith("BUY") else "SHORT 🔴" if s.startswith("SELL") else "WAIT 🟡"
  sl=p*0.98 if d.startswith("LONG") else p*1.02;tp=p*1.04 if d.startswith("LONG") else p*0.96
  return f"📈 {sym}USDT\nEntry: ${p:,.2f}\n{d}\nTP: ${tp:,.2f}\nSL: ${sl:,.2f}\nLeverage: 10x\nRSI: {r:.0f}\nNot financial advice."
