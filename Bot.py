@@ -343,6 +343,15 @@ def profit_text(active):
     return "\n".join(lines)
 
 def main():
+    try:
+        tg("setMyCommands", {"commands": [
+            {"command": "start", "description": "Start"},
+            {"command": "vip", "description": "💎 Join VIP"},
+            {"command": "proof", "description": "✅ Proof"},
+            {"command": "signal", "description": "📈 Signals"},
+        ]})
+    except Exception:
+        pass
     active = load_state()
     last_post_date = ""
     last_check = 0
