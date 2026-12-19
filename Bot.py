@@ -348,7 +348,6 @@ def main():
             {"command": "start", "description": "Start"},
             {"command": "vip", "description": "💎 Join VIP"},
             {"command": "proof", "description": "✅ Proof"},
-            {"command": "signal", "description": "📈 Signals"},
         ]})
     except Exception:
         pass
@@ -425,12 +424,8 @@ def main():
                 if text.startswith("/start") and chat:
                     tg("sendMessage", {
                         "chat_id": chat,
-                        "text": "📈 NexSignal VIP\n🔥 5 signals daily\n\nChoose coin:",
+                        "text": "📈 NexSignal VIP\n🔥 5 signals daily",
                         "reply_markup": {"inline_keyboard": [
-                            [{"text": "BTC", "callback_data": "BTC"},
-                             {"text": "ETH", "callback_data": "ETH"}],
-                            [{"text": "SOL", "callback_data": "SOL"},
-                             {"text": "XRP", "callback_data": "XRP"}],
                             [{"text": "💎 Join VIP", "callback_data": "vip"},
                              {"text": "✅ Proof", "callback_data": "proof"}],
                         ]},
@@ -444,7 +439,8 @@ def main():
                 elif text.startswith("/signal") and chat:
                     tg("sendMessage", {
                         "chat_id": chat,
-                        "text": "\n\n".join(signal(sym) for sym in COINS),
+                        "text": "🔒 Signals are VIP only.\n💎 Join VIP to get 5 signals daily.",
+                        "reply_markup": vip_keyboard(),
                     })
                 cb = u.get("callback_query")
                 if cb:
@@ -482,7 +478,8 @@ def main():
                     elif data in COINS:
                         tg("sendMessage", {
                             "chat_id": cb_chat,
-                            "text": signal(data),
+                            "text": "🔒 Signals are VIP only.\n💎 Join VIP to get 5 signals daily.",
+                            "reply_markup": vip_keyboard(),
                         })
             except Exception:
                 pass
