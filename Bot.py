@@ -34,6 +34,8 @@ while True:
   offset=u["update_id"]+1;msg=u.get("message") or {};t=msg.get("text","");chat=msg.get("chat",{}).get("id")
   if t.startswith("/start"):
    tg("sendMessage",{"chat_id":chat,"text":"📈 NexSignal\n\nChoose coin:","reply_markup":{"inline_keyboard":[[{"text":"BTC","callback_data":"BTC"},{"text":"ETH","callback_data":"ETH"}],[{"text":"SOL","callback_data":"SOL"},{"text":"XRP","callback_data":"XRP"}]]}})
+  elif t.startswith("/post"):
+   tg("sendMessage",{"chat_id":"@NEXISIGNAL","text":"📊 Daily Signals\n\n"+"\n\n".join(signal(x) for x in ["BTC","ETH","SOL","XRP","DOGE"])})
   elif t.startswith("/signal"):
    tg("sendMessage",{"chat_id":chat,"text":"\n\n".join(signal(x) for x in ["BTC","ETH","SOL","XRP","DOGE"])})
   cb=u.get("callback_query")
