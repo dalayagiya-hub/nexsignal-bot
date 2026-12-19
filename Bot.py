@@ -191,6 +191,35 @@ def plan_payment_text(plan):
         "📸 Send your payment screenshot here."
     )
 
+def wallet_balance(user_id):
+    return float(VIP.setdefault("wallets", {}).get(str(user_id), 0))
+
+def wallet_text(user_id):
+    return (
+        "💰 Wallet\n"
+        "━━━━━━━━━━━━\n"
+        f"Balance: ${wallet_balance(user_id):.2f}\n"
+        "━━━━━━━━━━━━\n"
+        "👇 Top up amount:"
+    )
+
+def wallet_keyboard():
+    return {"inline_keyboard": [
+        [{"text": "Top Up $10", "callback_data": "topup:10"},
+         {"text": "Top Up $30", "callback_data": "topup:30"}],
+        [{"text": "Top Up $99", "callback_data": "topup:99"}],
+    ]}
+
+def topup_payment_text(amount):
+    return (
+        f"💰 Top Up ${amount}\n"
+        "━━━━━━━━━━━━\n"
+        f"Pay Bybit UID: {BYBIT_UID}\n"
+        f"Or USDT TRC20:\n{USDT_TRC20}\n"
+        "━━━━━━━━━━━━\n"
+        "📸 Send your payment screenshot here."
+    )
+
 def approve_vip(user_id, plan="monthly"):
     if not VIP.get("chat_id"):
         return False
@@ -342,12 +371,33 @@ def profit_text(active):
     lines.append("💎 Join VIP: /vip")
     return "\n".join(lines)
 
+def profile_text(user_id):
+    for m in VIP.get("members", []):
+        if m["user_id"] == user_id:
+            expiry = m.get("expiry", 0)
+            if expiry - int(time.time()) > 10 * 365 * 24 * 3600:
+                valid = "♾️ Lifetime"
+            else:
+                valid = datetime.datetime.fromtimestamp(
+                    expiry,
+                    datetime.timezone(datetime.timedelta(hours=5, minutes=30)),
+                ).strftime("%Y-%m-%d")
+            return (
+                f"👤 Profile\n━━━━━━━━━━━━\n💎 VIP: Active\n⏰ Valid: {valid}\n"
+                f"💰 Balance: ${wallet_balance(user_id):.2f}"
+            )
+    return (
+        "👤 Profile\n━━━━━━━━━━━━\n💎 VIP: Not active yet\n"
+        f"💰 Balance: ${wallet_balance(user_id):.2f}\nJoin: /vip"
+    )
+
 def main():
     try:
         tg("setMyCommands", {"commands": [
             {"command": "start", "description": "Start"},
             {"command": "vip", "description": "💎 Join VIP"},
             {"command": "proof", "description": "✅ Proof"},
+            {"command": "wallet", "description": "💰 Wallet"},
         ]})
     except Exception:
         pass
@@ -425,11 +475,37 @@ def main():
                     tg("sendMessage", {
                         "chat_id": chat,
                         "text": "📈 NexSignal VIP\n🔥 5 signals daily",
-                        "reply_markup": {"inline_keyboard": [
-                            [{"text": "💎 Join VIP", "callback_data": "vip"},
-                             {"text": "✅ Proof", "callback_data": "proof"}],
-                        ]},
+                        "reply_markup": {
+                            "keyboard": [
+                                [{"text": "💎 Join VIP"}, {"text": "✅ Proof"}],
+                                [{"text": "📈 Signals"}, {"text": "👤 Profile"}],
+                                [{"text": "💰 Wallet"}, {"text": "💬 Contact"}],
+                                [{"text": "🌐 Language"}],
+                            ],
+                            "resize_keyboard": True,
+                            "is_persistent": True,
+                        },
                     })
+                elif text == "💎 Join VIP" and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": vip_text(), "reply_markup": vip_keyboard()})
+                elif text == "✅ Proof" and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": profit_text(active)})
+                elif text == "📈 Signals" and chat:
+                    tg("sendMessage", {
+                        "chat_id": chat,
+                        "text": "🔒 Signals are VIP only.\n💎 Join VIP to get 5 signals daily.",
+                        "reply_markup": vip_keyboard(),
+                    })
+                elif text == "👤 Profile" and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": profile_text(sender)})
+                elif text == "💰 Wallet" and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": wallet_text(sender), "reply_markup": wallet_keyboard()})
+                elif text == "💬 Contact" and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": "💬 Support: @JLX1290"})
+                elif text == "🌐 Language" and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": "🌐 Language: English"})
+                elif text.startswith("/wallet") and chat:
+                    tg("sendMessage", {"chat_id": chat, "text": wallet_text(sender), "reply_markup": wallet_keyboard()})
                 elif text.startswith("/vip") and chat:
                     tg("sendMessage", {"chat_id": chat, "text": vip_text(), "reply_markup": vip_keyboard()})
                 elif text.startswith("/post") and sender == ADMIN_ID:
@@ -446,12 +522,50 @@ def main():
                 if cb:
                     data = cb.get("data", "")
                     cb_chat = cb["message"]["chat"]["id"]
-                    if data == "proof":
+                    if data.startswith("topup:"):
+                        amount = int(data.split(":", 1)[1])
+                        VIP.setdefault("pending", {})[str(cb.get("from", {}).get("id"))] = f"topup{amount}"
+                        save_vip()
+                        tg("sendMessage", {"chat_id": cb_chat, "text": topup_payment_text(amount)})
+                    elif data.startswith("walletpay:"):
+                        plan = data.split(":", 1)[1]
+                        prices = {"monthly": VIP_PRICE, "6month": VIP_6MONTH_PRICE, "lifetime": VIP_LIFETIME_PRICE}
+                        price = prices.get(plan, VIP_PRICE)
+                        user_id = cb.get("from", {}).get("id")
+                        if wallet_balance(user_id) < price:
+                            tg("sendMessage", {
+                                "chat_id": cb_chat,
+                                "text": f"💰 Not enough balance. Balance: ${wallet_balance(user_id):.2f}\nTop up: /wallet",
+                            })
+                        else:
+                            VIP.setdefault("wallets", {})[str(user_id)] = wallet_balance(user_id) - price
+                            save_vip()
+                            if approve_vip(user_id, plan):
+                                tg("sendMessage", {
+                                    "chat_id": cb_chat,
+                                    "text": f"💰 Paid from wallet. Balance: ${wallet_balance(user_id):.2f}",
+                                })
+                            else:
+                                VIP["wallets"][str(user_id)] = wallet_balance(user_id) + price
+                                save_vip()
+                                tg("sendMessage", {"chat_id": cb_chat, "text": "VIP is not ready yet. Your balance was not charged."})
+                    elif data == "proof":
                         tg("sendMessage", {"chat_id": cb_chat, "text": profit_text(active)})
                     elif data.startswith("plan:"):
                         plan = data.split(":", 1)[1]
                         VIP.setdefault("pending", {})[str(cb.get("from", {}).get("id"))] = plan
                         save_vip()
+                        prices = {"monthly": VIP_PRICE, "6month": VIP_6MONTH_PRICE, "lifetime": VIP_LIFETIME_PRICE}
+                        price = prices.get(plan, VIP_PRICE)
+                        user_id = cb.get("from", {}).get("id")
+                        if wallet_balance(user_id) >= price:
+                            tg("sendMessage", {
+                                "chat_id": cb_chat,
+                                "text": f"💰 Wallet balance: ${wallet_balance(user_id):.2f}\nPrice: ${price}",
+                                "reply_markup": {"inline_keyboard": [[
+                                    {"text": "✅ Pay with Wallet", "callback_data": f"walletpay:{plan}"}
+                                ]]},
+                            })
                         tg("sendMessage", {"chat_id": cb_chat, "text": plan_payment_text(plan)})
                     elif data == "vip":
                         tg("sendMessage", {"chat_id": cb_chat, "text": vip_text(), "reply_markup": vip_keyboard()})
@@ -459,7 +573,19 @@ def main():
                         parts = data.split(":")
                         user_id = int(parts[1])
                         plan = parts[2] if len(parts) > 2 else "monthly"
-                        if approve_vip(user_id, plan):
+                        if plan.startswith("topup"):
+                            amount = int(plan.replace("topup", "") or 0)
+                            VIP.setdefault("wallets", {})[str(user_id)] = wallet_balance(user_id) + amount
+                            save_vip()
+                            tg("sendMessage", {
+                                "chat_id": user_id,
+                                "text": f"✅ Top up approved!\n💰 Balance: ${wallet_balance(user_id):.2f}",
+                            })
+                            tg("sendMessage", {
+                                "chat_id": ADMIN_ID,
+                                "text": f"✅ Top up ${amount} set una: {user_id}",
+                            })
+                        elif approve_vip(user_id, plan):
                             tg("sendMessage", {
                                 "chat_id": ADMIN_ID,
                                 "text": f"✅ VIP link eka yawwa: {user_id}",
