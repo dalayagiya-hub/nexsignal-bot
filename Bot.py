@@ -325,19 +325,21 @@ def check_profit(active):
 
 def profit_text(active):
     if not active:
-        return "No active signal yet."
-    lines = ["📊 Profit Now", "━━━━━━━━━━"]
+        return "✅ Proof\n━━━━━━━━━━━━\nNo active signal yet.\nNext signals: 6:00 PM"
+    lines = ["✅ Proof - Profit Now", "━━━━━━━━━━━━"]
     for s in active:
         try:
             current = price(s["sym"])
             profit = profit_percent(s, current)
             sign = "+" if profit >= 0 else ""
+            emoji = "🟢" if profit >= 0 else "🔴"
             lines.append(
-                f"{s['sym']}USDT {s['direction']}: {sign}{profit:.0f}% ({s['leverage']}x)"
+                f"{emoji} {s['sym']}USDT {s['direction']}: {sign}{profit:.0f}% ({s['leverage']}x)"
             )
         except Exception:
-            lines.append(f"{s['sym']}USDT {s['direction']}: unavailable")
-    lines.append("━━━━━━━━━━")
+            lines.append(f"⚪ {s['sym']}USDT {s['direction']}: unavailable")
+    lines.append("━━━━━━━━━━━━")
+    lines.append("💎 Join VIP: /vip")
     return "\n".join(lines)
 
 def main():
@@ -414,20 +416,21 @@ def main():
                 if text.startswith("/start") and chat:
                     tg("sendMessage", {
                         "chat_id": chat,
-                        "text": "📈 NexSignal\n\nChoose coin:",
+                        "text": "📈 NexSignal VIP\n🔥 5 signals daily\n\nChoose coin:",
                         "reply_markup": {"inline_keyboard": [
                             [{"text": "BTC", "callback_data": "BTC"},
                              {"text": "ETH", "callback_data": "ETH"}],
                             [{"text": "SOL", "callback_data": "SOL"},
                              {"text": "XRP", "callback_data": "XRP"}],
-                            [{"text": "💎 Join VIP $10/month", "callback_data": "vip"}],
+                            [{"text": "💎 Join VIP", "callback_data": "vip"},
+                             {"text": "✅ Proof", "callback_data": "proof"}],
                         ]},
                     })
                 elif text.startswith("/vip") and chat:
                     tg("sendMessage", {"chat_id": chat, "text": vip_text(), "reply_markup": vip_keyboard()})
                 elif text.startswith("/post") and sender == ADMIN_ID:
                     post_daily(active)
-                elif text.startswith("/profit") and chat:
+                elif (text.startswith("/profit") or text.startswith("/proof")) and chat:
                     tg("sendMessage", {"chat_id": chat, "text": profit_text(active)})
                 elif text.startswith("/signal") and chat:
                     tg("sendMessage", {
@@ -438,7 +441,9 @@ def main():
                 if cb:
                     data = cb.get("data", "")
                     cb_chat = cb["message"]["chat"]["id"]
-                    if data.startswith("plan:"):
+                    if data == "proof":
+                        tg("sendMessage", {"chat_id": cb_chat, "text": profit_text(active)})
+                    elif data.startswith("plan:"):
                         plan = data.split(":", 1)[1]
                         VIP.setdefault("pending", {})[str(cb.get("from", {}).get("id"))] = plan
                         save_vip()
