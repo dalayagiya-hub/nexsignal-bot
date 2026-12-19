@@ -16,7 +16,9 @@ def rsi(c):
 def signal(sym):
  c=klines(sym);p=c[-1];ma=sum(c[-20:])/20;r=rsi(c)
  s="BUY 🟢" if p>ma and r<70 else "SELL 🔴" if p<ma and r>30 else "WAIT 🟡"
- return f"📈 {sym}USDT\nPrice: ${p:,.2f}\nSignal: {s}\nRSI: {r:.0f}\nNot financial advice."
+ d="LONG 🟢" if s.startswith("BUY") else "SHORT 🔴" if s.startswith("SELL") else "WAIT 🟡"
+ sl=p*0.98 if d.startswith("LONG") else p*1.02;tp=p*1.04 if d.startswith("LONG") else p*0.96
+ return f"📈 {sym}USDT\nEntry: ${p:,.2f}\n{d}\nTP: ${tp:,.2f}\nSL: ${sl:,.2f}\nRSI: {r:.0f}\nNot financial advice."
 offset=0
 while True:
  try:ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
@@ -26,6 +28,6 @@ while True:
   if t.startswith("/start"):
    tg("sendMessage",{"chat_id":chat,"text":"📈 NexSignal\n\nChoose coin:","reply_markup":{"inline_keyboard":[[{"text":"BTC","callback_data":"BTC"},{"text":"ETH","callback_data":"ETH"}],[{"text":"SOL","callback_data":"SOL"},{"text":"XRP","callback_data":"XRP"}]]}})
   elif t.startswith("/signal"):
-   tg("sendMessage",{"chat_id":chat,"text":signal("BTC")})
+   tg("sendMessage",{"chat_id":chat,"text":"\n\n".join(signal(x) for x in ["BTC","ETH","SOL","XRP","DOGE"])})
   cb=u.get("callback_query")
   if cb:tg("sendMessage",{"chat_id":cb["message"]["chat"]["id"],"text":signal(cb["data"])})
