@@ -19,8 +19,15 @@ def signal(sym):
  d="LONG 🟢" if s.startswith("BUY") else "SHORT 🔴" if s.startswith("SELL") else "WAIT 🟡"
  sl=p*0.98 if d.startswith("LONG") else p*1.02;tp=p*1.04 if d.startswith("LONG") else p*0.96
  return f"📈 {sym}USDT\nEntry: ${p:,.2f}\n{d}\nTP: ${tp:,.2f}\nSL: ${sl:,.2f}\nRSI: {r:.0f}\nNot financial advice."
+import datetime
+last=""
 offset=0
 while True:
+ now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5,minutes=30)))
+ if now.hour==9 and now.minute==0 and last!=str(now.date()):
+  last=str(now.date())
+  try:tg("sendMessage",{"chat_id":"@NEXISIGNAL","text":"📊 Daily Signals\n\n"+"\n\n".join(signal(x) for x in ["BTC","ETH","SOL","XRP","DOGE"])})
+  except Exception:pass
  try:ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
  except Exception:time.sleep(5);continue
  for u in ups:
