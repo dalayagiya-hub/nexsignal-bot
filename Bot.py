@@ -147,9 +147,7 @@ def save_vip():
         pass
 
 def send_channels(text):
-    chats = [CHANNEL]
-    if VIP.get("chat_id"):
-        chats.append(VIP["chat_id"])
+    chats = [VIP["chat_id"]] if VIP.get("chat_id") else [CHANNEL]
     for chat_id in chats:
         try:
             tg("sendMessage", {"chat_id": chat_id, "text": text})
@@ -242,11 +240,6 @@ def post_daily(active):
     text = "📊 Daily Signals\n\n" + "\n\n".join(format_signal(s) for s in signals)
     if VIP.get("chat_id"):
         tg("sendMessage", {"chat_id": VIP["chat_id"], "text": text})
-        free_text = (
-            "📊 Daily Signal\n\n" + format_signal(signals[0]) +
-            "\n\n💎 VIP: 5 signals daily - $10/month\nJoin: @NexISignalBot"
-        )
-        tg("sendMessage", {"chat_id": CHANNEL, "text": free_text})
     else:
         tg("sendMessage", {"chat_id": CHANNEL, "text": text})
     active[:] = signals
@@ -354,7 +347,12 @@ def main():
             try:
                 cp = u.get("channel_post") or {}
                 cp_chat = cp.get("chat", {})
-                if "VIP" in (cp_chat.get("title") or "") and cp_chat.get("id"):
+                cp_title = cp_chat.get("title") or ""
+                if cp_chat.get("id") and (
+                    "VIP" in cp_title
+                    or cp_title.startswith("NexSignal")
+                    or cp_chat.get("username") == "NEXISIGNAL"
+                ):
                     if VIP.get("chat_id") != cp_chat["id"]:
                         VIP["chat_id"] = cp_chat["id"]
                         save_vip()
