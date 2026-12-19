@@ -18,7 +18,7 @@ def signal(sym):
  s="BUY 🟢" if p>ma else "SELL 🔴"
  d="LONG 🟢" if s.startswith("BUY") else "SHORT 🔴" if s.startswith("SELL") else "WAIT 🟡"
  sl=p*0.98 if d.startswith("LONG") else p*1.02;tp=p*1.04 if d.startswith("LONG") else p*0.96
- return f"📈 {sym}USDT\nEntry: ${p:,.2f}\n{d}\nTP: ${tp:,.2f}\nSL: ${sl:,.2f}\nLeverage: 10x"
+ return f"🔥 {sym}USDT 🔥\n━━━━━━━━━━\n{d}\n💰 Entry: ${p:,.2f}\n🎯 TP: ${tp:,.2f}\n🛑 SL: ${sl:,.2f}\n⚡ Leverage: 10x\n━━━━━━━━━━"
 import datetime
 last=""
 offset=0
