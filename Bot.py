@@ -82,18 +82,33 @@ def move_percent(s, current):
 def profit_percent(s, current):
     return move_percent(s, current) * s["leverage"]
 
-def format_profit(s, current, title):
+def format_profit(s, current, kind):
     profit = profit_percent(s, current)
     sign = "+" if profit >= 0 else ""
     emoji = "🟢" if s["direction"] == "LONG" else "🔴"
+    if kind == "tp":
+        header = "🎯🎯 TP HIT 🎯🎯"
+        footer = "🏆🏆🏆"
+        label = "🏆 Profit"
+    elif kind == "sl":
+        header = "🛑🛑 SL HIT 🛑🛑"
+        footer = "⚠️⚠️⚠️"
+        label = "📉 Loss"
+    else:
+        header = "✅✅ PROFIT UPDATE ✅✅"
+        footer = "💸💸💸"
+        label = "🚀 Profit"
     return (
-        f"{title}\n"
-        f"━━━━━━━━━━\n"
-        f"🔥 {s['sym']}USDT {s['direction']} {emoji}\n"
+        f"{header}\n"
+        f"━━━━━━━━━━━━\n"
+        f"🔥 {s['sym']}USDT 🔥\n"
+        f"{emoji} {s['direction']} {emoji}\n"
+        f"━━━━━━━━━━━━\n"
         f"💰 Entry: {fmt(s['entry'])}\n"
-        f"📍 Price: {fmt(current)}\n"
-        f"📈 Profit: {sign}{profit:.0f}% ({s['leverage']}x)\n"
-        f"━━━━━━━━━━"
+        f"📍 Now: {fmt(current)}\n"
+        f"{label}: {sign}{profit:.0f}% ({s['leverage']}x)\n"
+        f"{footer}\n"
+        f"━━━━━━━━━━━━"
     )
 
 def save_state(active):
@@ -133,7 +148,7 @@ def check_profit(active):
             try:
                 tg("sendMessage", {
                     "chat_id": CHANNEL,
-                    "text": format_profit(s, current, "🛑 SL HIT"),
+                    "text": format_profit(s, current, "sl"),
                 })
             except Exception:
                 pass
@@ -145,7 +160,7 @@ def check_profit(active):
             try:
                 tg("sendMessage", {
                     "chat_id": CHANNEL,
-                    "text": format_profit(s, current, "🎯 TP HIT"),
+                    "text": format_profit(s, current, "tp"),
                 })
             except Exception:
                 pass
@@ -158,7 +173,7 @@ def check_profit(active):
             try:
                 tg("sendMessage", {
                     "chat_id": CHANNEL,
-                    "text": format_profit(s, current, "✅ PROFIT UPDATE"),
+                    "text": format_profit(s, current, "profit"),
                 })
             except Exception:
                 pass
