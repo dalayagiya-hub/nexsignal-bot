@@ -165,7 +165,7 @@ def vip_text():
         f"Pay Bybit UID: {BYBIT_UID}\n"
         f"Or USDT TRC20:\n{USDT_TRC20}\n"
         "━━━━━━━━━━━━\n"
-        "📸 Payment screenshot eka methanata ewanna."
+        "📸 Send your payment screenshot here."
     )
 
 def approve_vip(user_id):
@@ -216,7 +216,7 @@ def check_vip_expiry():
             try:
                 tg("sendMessage", {
                     "chat_id": m["user_id"],
-                    "text": "⏰ VIP iwara una bn. Renew karanna /vip gahanna.",
+                    "text": "⏰ Your VIP has expired. Send /vip to renew.",
                 })
             except Exception:
                 pass
@@ -226,7 +226,7 @@ def check_vip_expiry():
             try:
                 tg("sendMessage", {
                     "chat_id": m["user_id"],
-                    "text": "⏰ VIP thawa dawas 3i. Renew karanna /vip gahanna.",
+                    "text": "⏰ Your VIP expires in 3 days. Send /vip to renew.",
                 })
             except Exception:
                 pass
@@ -290,7 +290,7 @@ def check_profit(active):
 
 def profit_text(active):
     if not active:
-        return "Signal na bn, /post gahanna."
+        return "No active signal yet."
     lines = ["📊 Profit Now", "━━━━━━━━━━"]
     for s in active:
         try:
@@ -301,7 +301,7 @@ def profit_text(active):
                 f"{s['sym']}USDT {s['direction']}: {sign}{profit:.0f}% ({s['leverage']}x)"
             )
         except Exception:
-            lines.append(f"{s['sym']}USDT {s['direction']}: balanna ba")
+            lines.append(f"{s['sym']}USDT {s['direction']}: unavailable")
     lines.append("━━━━━━━━━━")
     return "\n".join(lines)
 
@@ -373,7 +373,7 @@ def main():
                     })
                     tg("sendMessage", {
                         "chat_id": chat,
-                        "text": "✅ Screenshot eka labuna. Check karala VIP link eka ewannam.",
+                        "text": "✅ Screenshot received. We will check it and send your VIP link.",
                     })
                 if text.startswith("/start") and chat:
                     tg("sendMessage", {
@@ -420,7 +420,7 @@ def main():
                         user_id = int(data.split(":", 1)[1])
                         tg("sendMessage", {
                             "chat_id": user_id,
-                            "text": "❌ Payment eka confirm na bn. Support: @JLX1290",
+                            "text": "❌ Payment not confirmed. Support: @JLX1290",
                         })
                     elif data in COINS:
                         tg("sendMessage", {
