@@ -10,8 +10,6 @@ ADMIN_ID = 8274119708
 VIP_PRICE = 10
 VIP_LIFETIME_PRICE = 99
 VIP_6MONTH_PRICE = 30
-BYBIT_UID = "557016704"
-USDT_TRC20 = "TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze"
 
 def tg(method, data):
     req = urllib.request.Request(
@@ -185,8 +183,7 @@ def plan_payment_text(plan):
     return (
         f"{name} - ${price}\n"
         "━━━━━━━━━━━━\n"
-        f"Pay Bybit UID: {BYBIT_UID}\n"
-        f"Or USDT TRC20:\n{USDT_TRC20}\n"
+        "Payment details: ask support @JLX1290\n"
         "━━━━━━━━━━━━\n"
         "📸 Send your payment screenshot here."
     )
@@ -214,8 +211,7 @@ def topup_payment_text(amount):
     return (
         f"💰 Top Up ${amount}\n"
         "━━━━━━━━━━━━\n"
-        f"Pay Bybit UID: {BYBIT_UID}\n"
-        f"Or USDT TRC20:\n{USDT_TRC20}\n"
+        "Payment details: ask support @JLX1290\n"
         "━━━━━━━━━━━━\n"
         "📸 Send your payment screenshot here."
     )
